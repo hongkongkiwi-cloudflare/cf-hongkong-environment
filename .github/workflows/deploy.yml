@@ -1,0 +1,66 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy Worker and refresh cache
+    runs-on: ubuntu-latest
+    if: vars.DEPLOY_ENABLED == 'true'
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install stable Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: Cache cargo
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            target
+          key: ${{ runner.os }}-cargo-${{ hashFiles('**/Cargo.lock') }}
+          restore-keys: ${{ runner.os }}-cargo-
+
+      - name: Install worker-build
+        run: cargo install worker-build --locked
+
+      - name: Build Worker
+        run: worker-build --release
+
+      - name: Write KV namespace id
+        env:
+          KV_ID: ${{ vars.WEATHER_CACHE_KV_ID }}
+        run: |
+          if [ -z "$KV_ID" ]; then
+            echo "::error::Set repository variable WEATHER_CACHE_KV_ID to the KV namespace id"
+            exit 1
+          fi
+          sed -i "s/REPLACE_WITH_KV_NAMESPACE_ID/${KV_ID}/" wrangler.toml
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: deploy
+          workingDirectory: .
+
+      - name: Purge and warm cache
+        if: vars.WEATHER_BASE_URL != ''
+        env:
+          WEATHER_BASE_URL: ${{ vars.WEATHER_BASE_URL }}
+        run: bash scripts/refresh-cache.sh "$WEATHER_BASE_URL"

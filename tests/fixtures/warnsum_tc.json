@@ -1,0 +1,17 @@
+{
+  "WRAIN": {
+    "name": "暴雨警告信號",
+    "code": "WRAINR",
+    "type": "紅色",
+    "actionCode": "ISSUE",
+    "issueTime": "2026-12-17T08:00:00+08:00",
+    "updateTime": "2026-12-17T08:00:00+08:00"
+  },
+  "WMSGNL": {
+    "name": "強烈季候風信號",
+    "code": "WMSGNL",
+    "actionCode": "ISSUE",
+    "issueTime": "2026-12-17T07:45:00+08:00",
+    "updateTime": "2026-12-17T07:45:00+08:00"
+  }
+}
